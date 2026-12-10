@@ -7,15 +7,36 @@ use App\Models\GateEntry;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class GateScanDetailsTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_period_scan_migration_can_resume_after_columns_were_added(): void
+    {
+        Schema::table('gate_entries', function (Blueprint $table) {
+            $table->dropUnique('gate_entries_period_scan_unique');
+            $table->dropIndex('gate_entries_student_id_scan_date_period_index');
+            $table->unique(['student_id', 'scan_date'], 'gate_entries_student_id_scan_date_unique');
+        });
+
+        $migration = require database_path('migrations/2026_10_28_000000_add_period_scans_to_gate_entries.php');
+        $migration->up();
+
+        $this->assertTrue(Schema::hasColumn('gate_entries', 'period'));
+        $this->assertTrue(Schema::hasColumn('gate_entries', 'scan_type'));
+        $this->assertTrue(Schema::hasColumn('gate_entries', 'scan_number'));
+        $this->assertTrue(Schema::hasIndex('gate_entries', 'gate_entries_period_scan_unique'));
+        $this->assertTrue(Schema::hasIndex('gate_entries', 'gate_entries_student_id_scan_date_period_index'));
+        $this->assertFalse(Schema::hasIndex('gate_entries', 'gate_entries_student_id_scan_date_unique'));
+    }
 
     public function test_gate_scan_returns_student_section_date_and_original_time_in(): void
     {
