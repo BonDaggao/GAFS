@@ -66,39 +66,57 @@ class EnrollmentController extends Controller
     {
         $validated = $request->validate([
             'section_id' => ['required', 'exists:sections,id'],
+            'teaching_assignment_ids' => ['required', 'array', 'min:1'],
+            'teaching_assignment_ids.*' => ['required', 'integer', 'distinct', 'exists:teaching_assignments,id'],
+            'enrollment_type' => ['required', 'in:regular,irregular'],
         ]);
 
         $section = Section::findOrFail($validated['section_id']);
-        $assignments = TeachingAssignment::where('section_id', $section->id)->pluck('id');
+        $assignmentIds = TeachingAssignment::query()
+            ->where('section_id', $section->id)
+            ->whereIn('id', $validated['teaching_assignment_ids'])
+            ->pluck('id');
+
+        if ($assignmentIds->count() !== count($validated['teaching_assignment_ids'])) {
+            throw ValidationException::withMessages([
+                'teaching_assignment_ids' => ['Each selected class must belong to the selected program block.'],
+            ]);
+        }
+
         $students = Student::where('section_id', $section->id)->get();
 
-        $count = 0;
+        $created = 0;
+        $updated = 0;
 
-        DB::transaction(function () use ($students, $assignments, &$count) {
+        DB::transaction(function () use ($students, $assignmentIds, $validated, &$created, &$updated) {
             foreach ($students as $student) {
-                foreach ($assignments as $assignmentId) {
-                    $enrollment = StudentEnrollment::firstOrCreate(
-                        [
-                            'student_id' => $student->id,
-                            'teaching_assignment_id' => $assignmentId,
-                        ],
-                        ['enrollment_type' => 'regular'],
-                    );
+                foreach ($assignmentIds as $assignmentId) {
+                    $enrollment = StudentEnrollment::firstOrNew([
+                        'student_id' => $student->id,
+                        'teaching_assignment_id' => $assignmentId,
+                    ]);
 
-                    if ($enrollment->wasRecentlyCreated) {
-                        $count++;
+                    if (! $enrollment->exists) {
+                        $enrollment->enrollment_type = $validated['enrollment_type'];
+                        $enrollment->save();
+                        $created++;
+                    } elseif ($enrollment->enrollment_type !== $validated['enrollment_type']) {
+                        $enrollment->enrollment_type = $validated['enrollment_type'];
+                        $enrollment->save();
+                        $updated++;
                     }
                 }
             }
         });
 
         return response()->json([
-            'message' => "Bulk enrollment completed. {$count} new enrollment(s) created.",
+            'message' => "Bulk enrollment completed. {$created} new enrollment(s) created; {$updated} existing enrollment(s) updated.",
             'data' => [
                 'section' => $section->name,
                 'students' => $students->count(),
-                'classes' => $assignments->count(),
-                'new_enrollments' => $count,
+                'classes' => $assignmentIds->count(),
+                'new_enrollments' => $created,
+                'updated_enrollments' => $updated,
             ],
         ]);
     }

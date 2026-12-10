@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   getStudents,
@@ -26,6 +26,8 @@ const enrollments = ref([])
 const selectedClassIds = ref([])
 const enrollmentType = ref('regular')
 const bulkSectionId = ref(null)
+const bulkEnrollmentType = ref('regular')
+const bulkClassIds = ref([])
 const importFile = ref(null)
 const importResult = ref(null)
 const snackbar = ref(false)
@@ -35,6 +37,10 @@ const enrollmentTypes = [
   { title: 'Regular', value: 'regular' },
   { title: 'Irregular', value: 'irregular' },
 ]
+
+const bulkClassOptions = computed(() => classOptions.value.filter(
+  (assignment) => assignment.section_id === bulkSectionId.value,
+))
 
 async function loadData() {
   loading.value = true
@@ -98,13 +104,21 @@ async function removeEnrollment(enrollment) {
 }
 
 async function runBulkEnroll() {
-  if (!bulkSectionId.value) return
+  if (!bulkSectionId.value || !bulkClassIds.value.length) return
 
-  const { data } = await bulkEnrollBlock(bulkSectionId.value)
+  const { data } = await bulkEnrollBlock({
+    section_id: bulkSectionId.value,
+    teaching_assignment_ids: bulkClassIds.value,
+    enrollment_type: bulkEnrollmentType.value,
+  })
   snackbarText.value = data.message
   snackbar.value = true
   await loadData()
 }
+
+watch(bulkSectionId, () => {
+  bulkClassIds.value = []
+})
 
 async function runImport() {
   if (!importFile.value?.length) return
@@ -144,7 +158,7 @@ onMounted(loadData)
           <v-card-title class="font-weight-bold">Bulk Enroll Program Block</v-card-title>
           <v-card-text>
             <p class="text-body-2 text-medium-emphasis mb-4">
-              Enrolls all students in a block into every class offered for that block.
+              Enroll all students in the selected block into the chosen classes.
             </p>
             <SearchSelect
               v-model="bulkSectionId"
@@ -153,8 +167,27 @@ onMounted(loadData)
               item-value="id"
               label="Program Block"
             />
-            <v-btn color="primary" class="mt-4" :disabled="!bulkSectionId" prepend-icon="mdi-account-multiple-plus-outline" @click="runBulkEnroll">
-              Bulk Enroll Block
+            <SearchSelect
+              v-model="bulkEnrollmentType"
+              class="mt-4"
+              :items="enrollmentTypes"
+              item-title="title"
+              item-value="value"
+              label="Enrollment Type"
+              :clearable="false"
+            />
+            <SearchSelect
+              v-model="bulkClassIds"
+              class="mt-4"
+              :items="bulkClassOptions"
+              item-title="label"
+              item-value="id"
+              label="Enrolled Classes"
+              multiple
+              :disabled="!bulkSectionId"
+            />
+            <v-btn color="primary" class="mt-4" :disabled="!bulkSectionId || !bulkClassIds.length" prepend-icon="mdi-account-multiple-plus-outline" @click="runBulkEnroll">
+              Bulk Enroll Selected Classes
             </v-btn>
           </v-card-text>
         </v-card>
@@ -189,6 +222,7 @@ onMounted(loadData)
 
       <v-col cols="12" lg="7">
         <v-card class="app-card mb-4">
+          <v-card-title class="font-weight-bold">Manage Individual Student Enrollments</v-card-title>
           <v-card-text>
             <v-row dense>
               <v-col cols="12">

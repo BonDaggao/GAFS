@@ -136,8 +136,8 @@ export function deleteStudentEnrollment(studentId, enrollmentId) {
   return client.delete(`/admin/students/${studentId}/enrollments/${enrollmentId}`)
 }
 
-export function bulkEnrollBlock(sectionId) {
-  return client.post('/admin/enrollments/bulk', { section_id: sectionId })
+export function bulkEnrollBlock(data) {
+  return client.post('/admin/enrollments/bulk', data)
 }
 
 export function importEnrollments(file) {
