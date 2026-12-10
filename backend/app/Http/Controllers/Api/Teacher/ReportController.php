@@ -34,6 +34,7 @@ class ReportController extends Controller
             'late' => $records->where('status', 'late')->count(),
             'absent' => $records->where('status', 'absent')->count(),
         ];
+
         return response()->json([
             'summary' => $summary,
             'data' => $records,
@@ -171,6 +172,22 @@ class ReportController extends Controller
             ->whereHas('teachingAssignments', fn ($query) => $query->where('teacher_id', $teacher->id));
         $studentIds = (clone $teacherStudents)->select('students.id');
 
+        $gateScans = GateEntry::query()
+            ->whereIn('student_id', clone $studentIds)
+            ->with(['student.user', 'student.section'])
+            ->orderByDesc('scanned_at')
+            ->limit(200)
+            ->get()
+            ->map(fn (GateEntry $entry) => [
+                'id' => $entry->id,
+                'student_name' => $entry->student?->user?->name ?? 'Unknown student',
+                'section' => $entry->student?->section?->name,
+                'period' => $entry->period,
+                'scan_type' => $entry->scan_type,
+                'scanned_at' => $entry->scanned_at,
+                'scan_date' => $entry->scan_date?->format('Y-m-d'),
+            ]);
+
         $students = (clone $teacherStudents)
             ->with(['user', 'section', 'parents.user'])
             ->orderBy('student_number')
@@ -263,6 +280,7 @@ class ReportController extends Controller
 
         return response()->json([
             'students' => $students,
+            'gate_scans' => $gateScans,
             'notifications' => $notifications,
         ]);
     }

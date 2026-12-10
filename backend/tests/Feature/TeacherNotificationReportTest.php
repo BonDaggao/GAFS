@@ -86,8 +86,11 @@ class TeacherNotificationReportTest extends TestCase
             ->getJson('/api/teacher/reports/notifications')
             ->assertOk()
             ->assertJsonCount(1, 'students')
+            ->assertJsonCount(1, 'gate_scans')
             ->assertJsonCount(1, 'notifications')
             ->assertJsonPath('students.0.name', 'Student One')
+            ->assertJsonPath('gate_scans.0.student_name', 'Student One')
+            ->assertJsonPath('gate_scans.0.scan_type', 'in')
             ->assertJsonPath('students.0.parents.0.name', 'Parent One')
             ->assertJsonPath('students.0.parent_guardian_number', '09171234567')
             ->assertJsonFragment([
@@ -97,6 +100,23 @@ class TeacherNotificationReportTest extends TestCase
                 'scan_date' => now()->toDateString(),
             ])
             ->assertJsonMissing(['student_name' => 'Other Student']);
+    }
+
+    public function test_teacher_sees_assigned_students_gate_scans_without_notification_logs(): void
+    {
+        [$teacherUser, $teacher] = $this->createTeacher('teacher@example.com');
+        $section = Section::create(['name' => 'Grade 10 - Malunggay', 'grade_level' => '10']);
+        $subject = Subject::create(['name' => 'Science']);
+        $student = $this->createStudent('Student One', 'STUDENT-001', $section, '09171234567');
+        $this->enrollStudent($teacher, $student, $subject, $section);
+        $this->createGateEntry($student);
+
+        $this->actingAs($teacherUser, 'sanctum')
+            ->getJson('/api/teacher/reports/notifications')
+            ->assertOk()
+            ->assertJsonCount(1, 'gate_scans')
+            ->assertJsonCount(0, 'notifications')
+            ->assertJsonPath('gate_scans.0.student_name', 'Student One');
     }
 
     public function test_gate_arrival_jobs_log_email_and_sms_once_with_student_parent_details(): void

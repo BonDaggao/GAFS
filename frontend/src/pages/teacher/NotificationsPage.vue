@@ -7,10 +7,13 @@ import DataCard from '@/components/ui/DataCard.vue'
 const loading = ref(false)
 const error = ref('')
 const notifications = ref([])
+const gateScans = ref([])
 const students = ref([])
 const todayKey = ref(manilaDateKey())
 let dayRefreshTimer
 
+const todayGateScans = computed(() => gateScans.value.filter((item) => item.scan_date === todayKey.value))
+const previousGateScans = computed(() => gateScans.value.filter((item) => item.scan_date !== todayKey.value))
 const todayNotifications = computed(() => notifications.value.filter((item) => (
   notificationDateKey(item) === todayKey.value
 )))
@@ -23,6 +26,14 @@ const notificationHeaders = [
   { title: 'Parent/Guardian', key: 'parent_names' },
   { title: 'Status', key: 'status' },
   { title: 'Sent at', key: 'sent_at' },
+]
+
+const gateScanHeaders = [
+  { title: 'Student', key: 'student_name' },
+  { title: 'Section', key: 'section' },
+  { title: 'Period', key: 'period' },
+  { title: 'Scan', key: 'scan_type' },
+  { title: 'Scanned at', key: 'scanned_at' },
 ]
 
 const contactHeaders = [
@@ -107,6 +118,7 @@ async function loadNotifications() {
 
   try {
     const { data } = await getGateNotifications()
+    gateScans.value = data.gate_scans ?? []
     notifications.value = data.notifications ?? []
     students.value = data.students ?? []
   } catch (requestError) {
@@ -142,6 +154,57 @@ onUnmounted(() => {
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4">
       {{ error }}
     </v-alert>
+
+    <DataCard
+      title="Today's Gate Scans"
+      :headers="gateScanHeaders"
+      :items="todayGateScans"
+      :loading="loading"
+      :search-keys="['student_name', 'section', 'period', 'scan_type']"
+      search-placeholder="Search student or scan..."
+      class="mb-4"
+    >
+      <template #toolbar>
+        <v-btn
+          variant="tonal"
+          prepend-icon="mdi-refresh"
+          :loading="loading"
+          @click="loadNotifications"
+        >
+          Refresh
+        </v-btn>
+      </template>
+      <template #item.period="{ item }">
+        {{ item.period ? item.period.charAt(0).toUpperCase() + item.period.slice(1) : '—' }}
+      </template>
+      <template #item.scan_type="{ item }">
+        {{ item.scan_type ? item.scan_type.toUpperCase() : '—' }}
+      </template>
+      <template #item.scanned_at="{ item }">
+        {{ formatDateTime(item.scanned_at) }}
+      </template>
+    </DataCard>
+
+    <DataCard
+      v-if="previousGateScans.length"
+      title="Previous Gate Scans"
+      :headers="gateScanHeaders"
+      :items="previousGateScans"
+      :loading="loading"
+      :search-keys="['student_name', 'section', 'period', 'scan_type']"
+      search-placeholder="Search student or scan..."
+      class="mb-4"
+    >
+      <template #item.period="{ item }">
+        {{ item.period ? item.period.charAt(0).toUpperCase() + item.period.slice(1) : '—' }}
+      </template>
+      <template #item.scan_type="{ item }">
+        {{ item.scan_type ? item.scan_type.toUpperCase() : '—' }}
+      </template>
+      <template #item.scanned_at="{ item }">
+        {{ formatDateTime(item.scanned_at) }}
+      </template>
+    </DataCard>
 
     <DataCard
       title="Today's Gate Scans & Parent Notifications"
