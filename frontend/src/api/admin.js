@@ -100,6 +100,22 @@ export function getTeachingAssignments() {
   return client.get('/admin/teaching-assignments')
 }
 
+export function getClassOfferings() {
+  return client.get('/admin/class-offerings')
+}
+
+export function createClassOfferingsBulk(data) {
+  return client.post('/admin/class-offerings/bulk', data)
+}
+
+export function syncTeacherClassOfferings(teacherId, data) {
+  return client.put(`/admin/teachers/${teacherId}/class-offerings`, data)
+}
+
+export function deleteClassOffering(id) {
+  return client.delete(`/admin/class-offerings/${id}`)
+}
+
 export function createTeachingAssignment(data) {
   return client.post('/admin/teaching-assignments', data)
 }

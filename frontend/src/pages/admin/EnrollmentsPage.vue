@@ -5,6 +5,7 @@ import {
   getStudents,
   getSections,
   getEnrollmentOptions,
+  getClassOfferings,
   getStudentEnrollments,
   saveStudentEnrollments,
   deleteStudentEnrollment,
@@ -21,13 +22,14 @@ const loading = ref(false)
 const students = ref([])
 const sections = ref([])
 const classOptions = ref([])
+const classOfferings = ref([])
 const selectedStudentId = ref(null)
 const enrollments = ref([])
 const selectedClassIds = ref([])
 const enrollmentType = ref('regular')
 const bulkSectionId = ref(null)
 const bulkEnrollmentType = ref('regular')
-const bulkClassIds = ref([])
+const bulkOfferingId = ref(null)
 const importFile = ref(null)
 const importResult = ref(null)
 const snackbar = ref(false)
@@ -41,14 +43,16 @@ const enrollmentTypes = [
 async function loadData() {
   loading.value = true
   try {
-    const [studentsRes, sectionsRes, optionsRes] = await Promise.all([
+    const [studentsRes, sectionsRes, optionsRes, offeringsRes] = await Promise.all([
       getStudents(),
       getSections(),
       getEnrollmentOptions(),
+      getClassOfferings(),
     ])
     students.value = studentsRes.data.data ?? studentsRes.data
     sections.value = sectionsRes.data.data ?? sectionsRes.data
     classOptions.value = optionsRes.data.data ?? optionsRes.data
+    classOfferings.value = offeringsRes.data.data ?? offeringsRes.data
 
     if (route.query.student) {
       selectedStudentId.value = Number(route.query.student)
@@ -100,11 +104,11 @@ async function removeEnrollment(enrollment) {
 }
 
 async function runBulkEnroll() {
-  if (!bulkSectionId.value || !bulkClassIds.value.length) return
+  if (!bulkSectionId.value || !bulkOfferingId.value) return
 
   const { data } = await bulkEnrollBlock({
     section_id: bulkSectionId.value,
-    teaching_assignment_ids: bulkClassIds.value,
+    offering_id: bulkOfferingId.value,
     enrollment_type: bulkEnrollmentType.value,
   })
   snackbarText.value = data.message
@@ -113,7 +117,7 @@ async function runBulkEnroll() {
 }
 
 watch(bulkSectionId, () => {
-  bulkClassIds.value = []
+  bulkOfferingId.value = null
 })
 
 async function runImport() {
@@ -154,7 +158,7 @@ onMounted(loadData)
           <v-card-title class="font-weight-bold">Bulk Enroll Program Block</v-card-title>
           <v-card-text>
             <p class="text-body-2 text-medium-emphasis mb-4">
-              Enroll all students in the selected block into the chosen classes.
+              Choose a subject and its teacher, then enroll all students in the selected block.
             </p>
             <SearchSelect
               v-model="bulkSectionId"
@@ -173,17 +177,16 @@ onMounted(loadData)
               :clearable="false"
             />
             <SearchSelect
-              v-model="bulkClassIds"
+              v-model="bulkOfferingId"
               class="mt-4"
-              :items="classOptions"
+              :items="classOfferings"
               item-title="label"
               item-value="id"
-              label="Available Classes (all blocks)"
-              multiple
-              :disabled="!bulkSectionId"
+              label="Subject and Teacher"
+              :disabled="!bulkSectionId || !classOfferings.length"
             />
-            <v-btn color="primary" class="mt-4" :disabled="!bulkSectionId || !bulkClassIds.length" prepend-icon="mdi-account-multiple-plus-outline" @click="runBulkEnroll">
-              Bulk Enroll Selected Classes
+            <v-btn color="primary" class="mt-4" :disabled="!bulkSectionId || !bulkOfferingId" prepend-icon="mdi-account-multiple-plus-outline" @click="runBulkEnroll">
+              Enroll Entire Block
             </v-btn>
           </v-card-text>
         </v-card>

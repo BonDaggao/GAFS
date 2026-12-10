@@ -6,6 +6,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\TeacherSubjectOffering;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,7 +17,7 @@ class AdminBulkEnrollmentTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_bulk_enrolls_selected_classes_for_students_in_a_program_block(): void
+    public function test_admin_bulk_enrolls_the_selected_blocks_students_in_a_teacher_subject_offering(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $section = Section::create(['name' => 'HUMSS', 'grade_level' => '11']);
@@ -28,70 +29,81 @@ class AdminBulkEnrollmentTest extends TestCase
         $secondStudent = $this->createStudent($section, 'STUDENT-002');
         $otherBlockStudent = $this->createStudent($otherSection, 'STUDENT-003');
 
-        $firstAssignment = $this->createAssignment($teacher, $section, 'English');
-        $secondAssignment = $this->createAssignment($teacher, $section, 'Research');
-        $otherBlockAssignment = $this->createAssignment($teacher, $otherSection, 'Physics');
-        $firstStudent->teachingAssignments()->attach($firstAssignment->id, ['enrollment_type' => 'regular']);
+        $subject = Subject::create(['name' => 'English']);
+        $offering = TeacherSubjectOffering::create([
+            'teacher_id' => $teacher->id,
+            'subject_id' => $subject->id,
+        ]);
 
         $this->actingAs($admin, 'sanctum')
             ->postJson('/api/admin/enrollments/bulk', [
                 'section_id' => $section->id,
-                'teaching_assignment_ids' => [$firstAssignment->id, $secondAssignment->id],
+                'offering_id' => $offering->id,
                 'enrollment_type' => 'irregular',
             ])
             ->assertOk()
             ->assertJsonPath('data.students', 2)
-            ->assertJsonPath('data.classes', 2)
-            ->assertJsonPath('data.new_enrollments', 3)
-            ->assertJsonPath('data.updated_enrollments', 1);
+            ->assertJsonPath('data.classes', 1)
+            ->assertJsonPath('data.new_enrollments', 2)
+            ->assertJsonPath('data.updated_enrollments', 0);
 
+        $assignment = TeachingAssignment::where('teacher_id', $teacher->id)
+            ->where('subject_id', $subject->id)
+            ->where('section_id', $section->id)
+            ->firstOrFail();
         $this->assertDatabaseHas('student_enrollments', [
             'student_id' => $firstStudent->id,
-            'teaching_assignment_id' => $firstAssignment->id,
+            'teaching_assignment_id' => $assignment->id,
             'enrollment_type' => 'irregular',
         ]);
         $this->assertDatabaseHas('student_enrollments', [
             'student_id' => $secondStudent->id,
-            'teaching_assignment_id' => $secondAssignment->id,
+            'teaching_assignment_id' => $assignment->id,
             'enrollment_type' => 'irregular',
         ]);
         $this->assertDatabaseMissing('student_enrollments', [
             'student_id' => $otherBlockStudent->id,
-            'teaching_assignment_id' => $otherBlockAssignment->id,
+            'teaching_assignment_id' => $assignment->id,
+        ]);
+        $this->assertDatabaseHas('teacher_section', [
+            'teacher_id' => $teacher->id,
+            'section_id' => $section->id,
         ]);
     }
 
-    public function test_bulk_enrollment_allows_classes_from_another_program_block(): void
+    public function test_bulk_enrollment_reuses_an_existing_block_assignment(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $section = Section::create(['name' => 'HUMSS', 'grade_level' => '11']);
-        $otherSection = Section::create(['name' => 'STEM', 'grade_level' => '11']);
         $teacher = Teacher::create([
             'user_id' => User::factory()->create(['role' => 'teacher'])->id,
         ]);
         $student = $this->createStudent($section, 'STUDENT-001');
-        $otherBlockStudent = $this->createStudent($otherSection, 'STUDENT-002');
-        $otherBlockAssignment = $this->createAssignment($teacher, $otherSection, 'Physics');
+        $assignment = $this->createAssignment($teacher, $section, 'Physics');
+        $offering = TeacherSubjectOffering::create([
+            'teacher_id' => $teacher->id,
+            'subject_id' => $assignment->subject_id,
+        ]);
+        $student->teachingAssignments()->attach($assignment->id, ['enrollment_type' => 'regular']);
 
         $this->actingAs($admin, 'sanctum')
             ->postJson('/api/admin/enrollments/bulk', [
                 'section_id' => $section->id,
-                'teaching_assignment_ids' => [$otherBlockAssignment->id],
-                'enrollment_type' => 'regular',
+                'offering_id' => $offering->id,
+                'enrollment_type' => 'irregular',
             ])
             ->assertOk()
             ->assertJsonPath('data.students', 1)
             ->assertJsonPath('data.classes', 1)
-            ->assertJsonPath('data.new_enrollments', 1);
+            ->assertJsonPath('data.new_enrollments', 0)
+            ->assertJsonPath('data.updated_enrollments', 1);
 
         $this->assertDatabaseHas('student_enrollments', [
             'student_id' => $student->id,
-            'teaching_assignment_id' => $otherBlockAssignment->id,
+            'teaching_assignment_id' => $assignment->id,
+            'enrollment_type' => 'irregular',
         ]);
-        $this->assertDatabaseMissing('student_enrollments', [
-            'student_id' => $otherBlockStudent->id,
-            'teaching_assignment_id' => $otherBlockAssignment->id,
-        ]);
+        $this->assertDatabaseCount('teaching_assignments', 1);
     }
 
     private function createStudent(Section $section, string $studentNumber): Student

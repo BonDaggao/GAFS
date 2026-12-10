@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Models\TeacherSubjectOffering;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use Carbon\Carbon;
@@ -163,10 +164,16 @@ class TestDataSeeder extends Seeder
     private function seedTeachingAssignments(): void
     {
         foreach ($this->data['teaching_assignments'] as $row) {
-            $this->teachingAssignments[$row['key']] = TeachingAssignment::create([
+            $assignment = TeachingAssignment::create([
                 'teacher_id' => $this->teachers[$row['teacher_key']]->id,
                 'subject_id' => $this->subjects[$row['subject_key']]->id,
                 'section_id' => $this->sections[$row['section_key']]->id,
+            ]);
+
+            $this->teachingAssignments[$row['key']] = $assignment;
+            TeacherSubjectOffering::firstOrCreate([
+                'teacher_id' => $assignment->teacher_id,
+                'subject_id' => $assignment->subject_id,
             ]);
         }
     }

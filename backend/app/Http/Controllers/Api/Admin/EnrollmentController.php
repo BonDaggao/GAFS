@@ -7,6 +7,7 @@ use App\Models\Section;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\Teacher;
+use App\Models\TeacherSubjectOffering;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -66,36 +67,47 @@ class EnrollmentController extends Controller
     {
         $validated = $request->validate([
             'section_id' => ['required', 'exists:sections,id'],
-            'teaching_assignment_ids' => ['required', 'array', 'min:1'],
-            'teaching_assignment_ids.*' => ['required', 'integer', 'distinct', 'exists:teaching_assignments,id'],
+            'offering_id' => ['required', 'integer', 'exists:teacher_subject_offerings,id'],
             'enrollment_type' => ['required', 'in:regular,irregular'],
         ]);
 
         $section = Section::findOrFail($validated['section_id']);
-        $assignmentIds = collect($validated['teaching_assignment_ids']);
+        $offering = TeacherSubjectOffering::with('teacher')->findOrFail($validated['offering_id']);
 
         $students = Student::where('section_id', $section->id)->get();
 
         $created = 0;
         $updated = 0;
+        $assignment = null;
 
-        DB::transaction(function () use ($students, $assignmentIds, $validated, &$created, &$updated) {
+        DB::transaction(function () use ($students, $section, $offering, $validated, &$created, &$updated, &$assignment) {
+            $assignment = TeachingAssignment::firstOrCreate([
+                'teacher_id' => $offering->teacher_id,
+                'subject_id' => $offering->subject_id,
+                'section_id' => $section->id,
+            ]);
+
+            $sectionIds = TeachingAssignment::where('teacher_id', $offering->teacher_id)
+                ->pluck('section_id')
+                ->unique()
+                ->values()
+                ->all();
+            $offering->teacher->sections()->sync($sectionIds);
+
             foreach ($students as $student) {
-                foreach ($assignmentIds as $assignmentId) {
-                    $enrollment = StudentEnrollment::firstOrNew([
-                        'student_id' => $student->id,
-                        'teaching_assignment_id' => $assignmentId,
-                    ]);
+                $enrollment = StudentEnrollment::firstOrNew([
+                    'student_id' => $student->id,
+                    'teaching_assignment_id' => $assignment->id,
+                ]);
 
-                    if (! $enrollment->exists) {
-                        $enrollment->enrollment_type = $validated['enrollment_type'];
-                        $enrollment->save();
-                        $created++;
-                    } elseif ($enrollment->enrollment_type !== $validated['enrollment_type']) {
-                        $enrollment->enrollment_type = $validated['enrollment_type'];
-                        $enrollment->save();
-                        $updated++;
-                    }
+                if (! $enrollment->exists) {
+                    $enrollment->enrollment_type = $validated['enrollment_type'];
+                    $enrollment->save();
+                    $created++;
+                } elseif ($enrollment->enrollment_type !== $validated['enrollment_type']) {
+                    $enrollment->enrollment_type = $validated['enrollment_type'];
+                    $enrollment->save();
+                    $updated++;
                 }
             }
         });
@@ -105,7 +117,7 @@ class EnrollmentController extends Controller
             'data' => [
                 'section' => $section->name,
                 'students' => $students->count(),
-                'classes' => $assignmentIds->count(),
+                'classes' => 1,
                 'new_enrollments' => $created,
                 'updated_enrollments' => $updated,
             ],

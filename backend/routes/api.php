@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\ClassOfferingController;
 use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Api\Admin\EnrollmentController;
 use App\Http\Controllers\Api\Admin\ProfileController as AdminProfileController;
@@ -47,6 +48,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/teachers/{teacher}/teaching-assignments', [TeachingAssignmentController::class, 'syncForTeacher']);
 
         Route::get('/enrollment-options', [EnrollmentController::class, 'options']);
+        Route::get('/class-offerings', [ClassOfferingController::class, 'index']);
+        Route::post('/class-offerings/bulk', [ClassOfferingController::class, 'storeBulk']);
+        Route::delete('/class-offerings/{classOffering}', [ClassOfferingController::class, 'destroy']);
+        Route::put('/teachers/{teacher}/class-offerings', [ClassOfferingController::class, 'syncForTeacher']);
         Route::post('/enrollments/bulk', [EnrollmentController::class, 'bulk']);
         Route::post('/enrollments/import', [EnrollmentController::class, 'import']);
         Route::get('/students/{student}/enrollments', [EnrollmentController::class, 'index']);
