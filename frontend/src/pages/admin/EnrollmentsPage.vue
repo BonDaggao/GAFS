@@ -38,9 +38,11 @@ const enrollmentTypes = [
   { title: 'Irregular', value: 'irregular' },
 ]
 
-const bulkClassOptions = computed(() => classOptions.value.filter(
-  (assignment) => assignment.section_id === bulkSectionId.value,
-))
+const bulkClassOptions = computed(() => {
+  const sectionId = String(bulkSectionId.value ?? '')
+
+  return classOptions.value.filter((assignment) => String(assignment.section_id) === sectionId)
+})
 
 async function loadData() {
   loading.value = true
