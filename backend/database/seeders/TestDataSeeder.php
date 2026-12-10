@@ -46,8 +46,8 @@ class TestDataSeeder extends Seeder
 
     public function run(): void
     {
-        if (app()->isProduction()) {
-            throw new RuntimeException('Test data seeding is disabled in production.');
+        if (! app()->environment('local', 'testing')) {
+            throw new RuntimeException('Test data seeding is only available in local and testing environments.');
         }
 
         $path = database_path('seeders/sample-data.json');
