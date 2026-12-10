@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use InvalidArgumentException;
+use RuntimeException;
 
 class TestDataSeeder extends Seeder
 {
@@ -45,6 +46,10 @@ class TestDataSeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new RuntimeException('Test data seeding is disabled in production.');
+        }
+
         $path = database_path('seeders/sample-data.json');
 
         if (! is_file($path)) {
