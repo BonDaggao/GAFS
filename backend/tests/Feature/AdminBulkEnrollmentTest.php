@@ -61,7 +61,7 @@ class AdminBulkEnrollmentTest extends TestCase
         ]);
     }
 
-    public function test_bulk_enrollment_rejects_classes_from_another_program_block(): void
+    public function test_bulk_enrollment_allows_classes_from_another_program_block(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $section = Section::create(['name' => 'HUMSS', 'grade_level' => '11']);
@@ -69,7 +69,8 @@ class AdminBulkEnrollmentTest extends TestCase
         $teacher = Teacher::create([
             'user_id' => User::factory()->create(['role' => 'teacher'])->id,
         ]);
-        $this->createStudent($section, 'STUDENT-001');
+        $student = $this->createStudent($section, 'STUDENT-001');
+        $otherBlockStudent = $this->createStudent($otherSection, 'STUDENT-002');
         $otherBlockAssignment = $this->createAssignment($teacher, $otherSection, 'Physics');
 
         $this->actingAs($admin, 'sanctum')
@@ -78,10 +79,19 @@ class AdminBulkEnrollmentTest extends TestCase
                 'teaching_assignment_ids' => [$otherBlockAssignment->id],
                 'enrollment_type' => 'regular',
             ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('teaching_assignment_ids');
+            ->assertOk()
+            ->assertJsonPath('data.students', 1)
+            ->assertJsonPath('data.classes', 1)
+            ->assertJsonPath('data.new_enrollments', 1);
 
-        $this->assertDatabaseCount('student_enrollments', 0);
+        $this->assertDatabaseHas('student_enrollments', [
+            'student_id' => $student->id,
+            'teaching_assignment_id' => $otherBlockAssignment->id,
+        ]);
+        $this->assertDatabaseMissing('student_enrollments', [
+            'student_id' => $otherBlockStudent->id,
+            'teaching_assignment_id' => $otherBlockAssignment->id,
+        ]);
     }
 
     private function createStudent(Section $section, string $studentNumber): Student

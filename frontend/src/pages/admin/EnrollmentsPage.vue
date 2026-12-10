@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   getStudents,
@@ -37,12 +37,6 @@ const enrollmentTypes = [
   { title: 'Regular', value: 'regular' },
   { title: 'Irregular', value: 'irregular' },
 ]
-
-const bulkClassOptions = computed(() => {
-  const sectionId = String(bulkSectionId.value ?? '')
-
-  return classOptions.value.filter((assignment) => String(assignment.section_id) === sectionId)
-})
 
 async function loadData() {
   loading.value = true
@@ -181,10 +175,10 @@ onMounted(loadData)
             <SearchSelect
               v-model="bulkClassIds"
               class="mt-4"
-              :items="bulkClassOptions"
+              :items="classOptions"
               item-title="label"
               item-value="id"
-              label="Enrolled Classes"
+              label="Available Classes (all blocks)"
               multiple
               :disabled="!bulkSectionId"
             />

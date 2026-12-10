@@ -72,16 +72,7 @@ class EnrollmentController extends Controller
         ]);
 
         $section = Section::findOrFail($validated['section_id']);
-        $assignmentIds = TeachingAssignment::query()
-            ->where('section_id', $section->id)
-            ->whereIn('id', $validated['teaching_assignment_ids'])
-            ->pluck('id');
-
-        if ($assignmentIds->count() !== count($validated['teaching_assignment_ids'])) {
-            throw ValidationException::withMessages([
-                'teaching_assignment_ids' => ['Each selected class must belong to the selected program block.'],
-            ]);
-        }
+        $assignmentIds = collect($validated['teaching_assignment_ids']);
 
         $students = Student::where('section_id', $section->id)->get();
 
